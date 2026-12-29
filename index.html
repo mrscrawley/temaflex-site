@@ -130,7 +130,7 @@ footer{padding:30px var(--pad);font-size:13px;color:var(--muted);display:flex;ju
         <h2 class="h">Садится точно по форме</h2>
         <div class="gauge"><i id="gfill"></i></div>
         <div class="facts"><div><b>PVC</b>усадка 50-53 %</div><div><b>PET</b>усадка 70-75 %</div></div>
-        <p class="note">Если широкая часть тары больше узкой более чем в 2 раза - нужен PET. Здесь на паузе появится подбор плёнки ползунком (отдельным слоем, кадр не меняется).</p>
+        <p class="note">Если широкая часть тары больше узкой более чем в 2 раза - нужен PET.</p>
       </div>
       <div class="scene" data-s="4">
         <div class="dots" id="pdots"><i></i><i></i><i></i><i></i><i></i><i></i></div>
@@ -180,7 +180,7 @@ footer{padding:30px var(--pad);font-size:13px;color:var(--muted);display:flex;ju
     <div class="ok">Заявка принята<small>Это макет: форма никуда не отправляет.</small></div>
   </form>
 </section>
-<footer><span>ТОО «Тема Флекс», Алматы</span><span>Концепт, <a href="v1.html">прошлая версия</a></span></footer>
+<footer><span>ТОО «Тема Флекс», Алматы</span><span class="foot-credit">Designed by <a href="https://nolvi-studio.com/" target="_blank" rel="noopener">Nolvi Studio</a></span></footer>
 </main>
 
 <script src="v2/frames/n.js"></script>
@@ -337,7 +337,22 @@ footer{padding:30px var(--pad);font-size:13px;color:var(--muted);display:flex;ju
   }
   addEventListener("scroll", update, { passive: true });
   addEventListener("resize", () => { size(); update(); });
-  size(); pump(); update(); if (!reduce) { vid.play().catch(() => {}); requestAnimationFrame(idle); } else { idleMode = false; }
+  // пачки кадров (сборка для показа клиенту): один запрос вместо сотни; без пачек — кадры по одному
+  const packs = (window.V2.p || []).slice();
+  const pumpPacks = async () => {
+    for (let k; (k = packs.shift()); ) {
+      for (let t = 0; t < 3; t++) try {
+        const res = await fetch("v2/packs/" + k.f); if (!res.ok) throw 0;
+        const buf = await res.arrayBuffer(); let o = 0;
+        k.i.forEach((i, j) => {
+          const url = URL.createObjectURL(new Blob([buf.slice(o, o += k.s[j])], { type: "image/jpeg" }));
+          const im = new Image(); im.onload = () => { imgs[i] = im; if (Math.abs(i - cur) < 10) draw(); }; im.src = url;
+        });
+        break;
+      } catch { await new Promise(ok => setTimeout(ok, 800)); }
+    }
+  };
+  size(); if (packs.length) { pumpPacks().then(() => {}); setTimeout(() => { pumpPacks(); pumpPacks(); }, 300); } else pump(); update(); if (!reduce) { vid.play().catch(() => {}); requestAnimationFrame(idle); } else { idleMode = false; }
 
   document.getElementById("f").addEventListener("submit", e => { e.preventDefault(); e.currentTarget.classList.add("sent"); });
 })();
